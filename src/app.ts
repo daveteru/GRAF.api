@@ -5,10 +5,29 @@ import { corsOptions } from "./config/cors.js";
 import { loggerHttp } from "./lib/logger-http.js";
 import { logger } from "./lib/logger.js";
 import { prisma } from "./lib/prisma.js";
+import { AuthMiddleware } from "./middlewares/auth.middleware.js";
 import { ValidationMiddleware } from "./middlewares/validation.middleware.js";
-import { SampleController } from "./modules/sample/sample.controller.js";
-import { SampleRouter } from "./modules/sample/sample.router.js";
-import { SampleService } from "./modules/sample/sample.service.js";
+import { AuthController } from "./modules/auth/auth.controller.js";
+import { AuthRouter } from "./modules/auth/auth.router.js";
+import { AuthService } from "./modules/auth/auth.service.js";
+import { AboutUsController } from "./modules/aboutus/aboutus.controller.js";
+import { AboutUsRouter } from "./modules/aboutus/aboutus.router.js";
+import { AboutUsService } from "./modules/aboutus/aboutus.service.js";
+import { AuthorController } from "./modules/author/author.controller.js";
+import { AuthorRouter } from "./modules/author/author.router.js";
+import { AuthorService } from "./modules/author/author.service.js";
+import { BlogController } from "./modules/blog/blog.controller.js";
+import { BlogRouter } from "./modules/blog/blog.router.js";
+import { BlogService } from "./modules/blog/blog.service.js";
+import { ContactUsController } from "./modules/contactus/contactus.controller.js";
+import { ContactUsRouter } from "./modules/contactus/contactus.router.js";
+import { ContactUsService } from "./modules/contactus/contactus.service.js";
+import { HomepageController } from "./modules/homepage/homepage.controller.js";
+import { HomepageRouter } from "./modules/homepage/homepage.router.js";
+import { HomepageService } from "./modules/homepage/homepage.service.js";
+import { LocationController } from "./modules/location/location.controller.js";
+import { LocationRouter } from "./modules/location/location.router.js";
+import { LocationService } from "./modules/location/location.service.js";
 import { globalError, notFoundError } from "./utils/errors.js";
 
 export class App {
@@ -40,22 +59,74 @@ export class App {
 
   private registerModule() {
     //service
-    const sampleService = new SampleService(prisma);
+    const authService = new AuthService(prisma);
+    const authorService = new AuthorService(prisma);
+    const locationService = new LocationService(prisma);
+    const homepageService = new HomepageService(prisma);
+    const aboutUsService = new AboutUsService(prisma);
+    const contactUsService = new ContactUsService(prisma);
+    const blogService = new BlogService(prisma);
 
     //controller
-    const sampleController = new SampleController(sampleService);
+    const authController = new AuthController(authService);
+    const authorController = new AuthorController(authorService);
+    const locationController = new LocationController(locationService);
+    const homepageController = new HomepageController(homepageService);
+    const aboutUsController = new AboutUsController(aboutUsService);
+    const contactUsController = new ContactUsController(contactUsService);
+    const blogController = new BlogController(blogService);
 
     // middlewares
+    const authMiddleware = new AuthMiddleware();
     const validationMiddleware = new ValidationMiddleware();
 
     //router
-    const sampleRouter = new SampleRouter(
-      sampleController,
+    // Every module's create/update/delete routes require verifyToken; reads
+    // are public.
+    const authRouter = new AuthRouter(
+      authController,
+      authMiddleware,
+      validationMiddleware,
+    );
+    const authorRouter = new AuthorRouter(
+      authorController,
+      authMiddleware,
+      validationMiddleware,
+    );
+    const locationRouter = new LocationRouter(
+      locationController,
+      authMiddleware,
+      validationMiddleware,
+    );
+    const homepageRouter = new HomepageRouter(
+      homepageController,
+      authMiddleware,
+      validationMiddleware,
+    );
+    const aboutUsRouter = new AboutUsRouter(
+      aboutUsController,
+      authMiddleware,
+      validationMiddleware,
+    );
+    const contactUsRouter = new ContactUsRouter(
+      contactUsController,
+      authMiddleware,
+      validationMiddleware,
+    );
+    const blogRouter = new BlogRouter(
+      blogController,
+      authMiddleware,
       validationMiddleware,
     );
 
     //entry points
-    this.app.use("/sample", sampleRouter.getRouter());
+    this.app.use("/auth", authRouter.getRouter());
+    this.app.use("/author", authorRouter.getRouter());
+    this.app.use("/location", locationRouter.getRouter());
+    this.app.use("/homepage", homepageRouter.getRouter());
+    this.app.use("/aboutus", aboutUsRouter.getRouter());
+    this.app.use("/contactus", contactUsRouter.getRouter());
+    this.app.use("/blog", blogRouter.getRouter());
   }
 
   private errors() {

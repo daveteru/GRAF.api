@@ -1,0 +1,191 @@
+# Photographer Portfolio & Blog — Database PRD
+
+## 1. General Configuration
+
+### 1.1 Category ENUM
+
+A shared category ENUM will be used for categorizing photography works.
+
+- `WEDDING` - Wedding photography
+- `PRE_WEDDING` - Pre-wedding photography
+- `EVENT` - Event photography
+- `CANDID` - Candid photography
+
+### 1.2 Author & Location
+
+Authors and locations must use dedicated database tables.
+
+- Authors can be added, edited, and deleted.
+- Locations can be added, edited, and deleted.
+- These values must be selected from existing records rather than entered as free text.
+- Other tables should reference these records using foreign keys.
+
+---
+
+## 2. Homepage
+
+The homepage displays photographers and their featured photography works.
+
+### 2.1 Homepage Table
+
+Stores the primary information for each photographer's homepage entry.
+
+**Fields:**
+
+- `id` - INT / UUID (Primary Key)
+- `title` - VARCHAR (Homepage title)
+- `author_id` - FK (References Author table)
+- `slug` - VARCHAR (Unique URL identifier)
+- `hero_image_url` - VARCHAR (Hero image URL)
+- `hero_image_category` - ENUM (Photography category)
+- `hero_image_location_id` - FK (References Location table)
+- `hero_video_url` - VARCHAR (Optional hero video URL)
+- `is_homepage` - BOOLEAN (Determines whether this entry is displayed as the main homepage)
+- `created_at` - TIMESTAMP (Creation timestamp)
+- `updated_at` - TIMESTAMP (Last update timestamp)
+
+### 2.2 Homepage Gallery Table
+
+Each homepage entry can have multiple additional images.
+
+Instead of creating multiple image columns, use a separate table to support unlimited images.
+
+**Fields:**
+
+- `id` - INT / UUID (Primary Key)
+- `homepage_id` - FK (References Homepage table)
+- `image_url` - VARCHAR (Image URL)
+- `category` - ENUM (Photography category)
+- `location_id` - FK (References Location table)
+- `sort_order` - INT (Display order)
+- `created_at` - TIMESTAMP (Creation timestamp)
+
+**Relationship:**
+
+- One Homepage can have multiple Gallery Images.
+- Each Gallery Image belongs to one Homepage.
+- Each Gallery Image has its own category and location.
+
+---
+
+## 3. About Us
+
+The About Us section contains fixed textual content and a flexible collection of photographer/team images.
+
+### 3.1 About Us Table
+
+Stores the fixed content displayed in the About Us section.
+
+**Fields:**
+
+- `id` - INT / UUID (Primary Key)
+- `title_1` - VARCHAR (First title)
+- `title_2` - VARCHAR (Second title)
+- `subtitle_1` - VARCHAR (First subtitle)
+- `subtitle_2` - VARCHAR (Second subtitle)
+- `body_1` - TEXT (First body content)
+- `body_2` - TEXT (Second body content)
+- `image_1_url` - VARCHAR (First fixed image)
+- `image_2_url` - VARCHAR (Second fixed image)
+- `image_3_url` - VARCHAR (Third fixed image)
+- `image_4_url` - VARCHAR (Fourth fixed image)
+- `created_at` - TIMESTAMP (Creation timestamp)
+- `updated_at` - TIMESTAMP (Last update timestamp)
+
+### 3.2 About Us Additional Images Table
+
+Stores additional images beyond the first four fixed images.
+
+Each image is paired with a name.
+
+**Fields:**
+
+- `id` - INT / UUID (Primary Key)
+- `about_us_id` - FK (References About Us table)
+- `name` - VARCHAR (Name associated with the image)
+- `image_url` - VARCHAR (Image URL)
+- `sort_order` - INT (Display order)
+- `created_at` - TIMESTAMP (Creation timestamp)
+
+**Relationship:**
+
+- One About Us record can have multiple additional images.
+- Each additional image has an associated name.
+- The first four images remain fixed fields.
+- Additional images can be added or deleted without modifying the database schema.
+
+---
+
+## 4. Contact Us
+
+Stores the content displayed in the Contact Us section.
+
+### 4.1 Contact Us Table
+
+**Fields:**
+
+- `id` - INT / UUID (Primary Key)
+- `title` - VARCHAR (Section title)
+- `subtitle` - VARCHAR (Section subtitle)
+- `image_url` - VARCHAR (Section image URL)
+- `body` - TEXT (Main content)
+- `created_at` - TIMESTAMP (Creation timestamp)
+- `updated_at` - TIMESTAMP (Last update timestamp)
+
+---
+
+## 5. Blog
+
+The Blog module supports multiple blog posts, each with its own slug and flexible content structure.
+
+### 5.1 Blog Table
+
+Stores the primary information for each blog post.
+
+**Fields:**
+
+- `id` - INT / UUID (Primary Key)
+- `title` - VARCHAR (Blog title)
+- `slug` - VARCHAR (Unique URL identifier)
+- `hero_image_url` - VARCHAR (Blog cover image)
+- `author_id` - FK (References Author table)
+- `published_at` - TIMESTAMP (Blog publication date)
+- `status` - ENUM (Draft / Published)
+- `created_at` - TIMESTAMP (Creation timestamp)
+- `updated_at` - TIMESTAMP (Last update timestamp)
+
+### 5.2 Blog Content Table
+
+A blog post can contain multiple content sections in a flexible order.
+
+Instead of creating separate columns for every possible content type, use a content-block structure.
+
+**Fields:**
+
+- `id` - INT / UUID (Primary Key)
+- `blog_id` - FK (References Blog table)
+- `content_type` - ENUM (TEXT / PHOTO / VENDOR / VIDEO)
+- `content_data` - JSON (Content data depending on content type)
+- `sort_order` - INT (Display order)
+- `created_at` - TIMESTAMP (Creation timestamp)
+- `updated_at` - TIMESTAMP (Last update timestamp)
+
+**Supported Content Types:**
+
+- `TEXT` - Contains body text.
+  - Example: `{ "body": "Blog paragraph..." }`
+- `PHOTO` - Contains an image and optional caption.
+  - Example: `{ "image_url": "...", "caption": "..." }`
+- `VENDOR` - Contains vendor information.
+  - Example: `{ "vendor_name": "...", "vendor_url": "..." }`
+- `VIDEO` - Contains a video URL and optional thumbnail.
+  - Example: `{ "video_url": "...", "thumbnail_url": "..." }`
+
+**Business Rules:**
+
+- A blog post can have multiple TEXT sections.
+- A blog post can have multiple PHOTO sections.
+- A blog post can have multiple VIDEO sections.
+- A blog post can have a maximum of ONE VENDOR section.
+- Content sections must follow their `sort_order` when displayed.
+- New content types can be introduced in the future without adding new columns to the Blog table.

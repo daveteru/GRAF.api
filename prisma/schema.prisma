@@ -7,11 +7,241 @@ datasource db {
   provider = "postgresql"
 }
 
-model Sample {
+// #############################################################################
+// auth
+// #############################################################################
+
+// Admin accounts for the CMS. There is no sign-up endpoint: accounts are
+// created with `npm run seed` (see prisma/seed.ts).
+model User {
+  id        Int       @id @default(autoincrement())
+  // Public id — the one sent to the client; the numeric id stays server-side.
+  pubId     String    @unique @default(uuid()) @map("pub_id") @db.Uuid
+  email     String    @unique
+  // argon2 hash
+  password  String
+  fullName  String    @map("full_name")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  refreshToken RefreshToken?
+
+  @@map("users")
+}
+
+// One per user: logging in again replaces it, logging out deletes it.
+model RefreshToken {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  expiredAt DateTime @map("expired_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  userId Int  @unique @map("user_id")
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+// #############################################################################
+// enums
+// #############################################################################
+
+// Shared across homepage hero images and gallery images (PRD §1.1).
+enum Category {
+  WEDDING
+  PRE_WEDDING
+  EVENT
+  CANDID
+}
+
+enum BlogStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum BlogContentType {
+  TEXT
+  PHOTO
+  VENDOR
+  VIDEO
+}
+
+// #############################################################################
+// general configuration (PRD §1.2)
+// #############################################################################
+
+// Referenced by Homepage and Blog. Deleting one that is still referenced is
+// rejected (onDelete: Restrict) rather than cascading away published content.
+model Author {
   id        Int      @id @default(autoincrement())
   name      String
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@map("samples")
+  homepages Homepage[]
+  blogs     Blog[]
+
+  @@map("authors")
+}
+
+// Referenced by Homepage (hero) and HomepageGallery. Same Restrict rule.
+model Location {
+  id        Int      @id @default(autoincrement())
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  homepages         Homepage[]
+  homepageGalleries HomepageGallery[]
+
+  @@map("locations")
+}
+
+// #############################################################################
+// homepage (PRD §2)
+// #############################################################################
+
+model Homepage {
+  id                  Int      @id @default(autoincrement())
+  title               String
+  authorId            Int      @map("author_id")
+  slug                String   @unique
+  heroImageUrl        String   @map("hero_image_url")
+  heroImageCategory   Category @map("hero_image_category")
+  heroImageLocationId Int      @map("hero_image_location_id")
+  heroVideoUrl        String?  @map("hero_video_url")
+  // At most one row is true at a time — enforced in HomepageService.
+  isHomepage          Boolean  @default(false) @map("is_homepage")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  author            Author            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  heroImageLocation Location          @relation(fields: [heroImageLocationId], references: [id], onDelete: Restrict)
+  galleries         HomepageGallery[]
+
+  @@index([authorId])
+  @@index([heroImageLocationId])
+  @@map("homepages")
+}
+
+model HomepageGallery {
+  id         Int      @id @default(autoincrement())
+  homepageId Int      @map("homepage_id")
+  imageUrl   String   @map("image_url")
+  category   Category
+  locationId Int      @map("location_id")
+  sortOrder  Int      @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  homepage Homepage @relation(fields: [homepageId], references: [id], onDelete: Cascade)
+  location Location @relation(fields: [locationId], references: [id], onDelete: Restrict)
+
+  @@index([homepageId, sortOrder])
+  @@index([locationId])
+  @@map("homepage_galleries")
+}
+
+// #############################################################################
+// about us (PRD §3)
+// #############################################################################
+
+// Single-row table, same as ContactUs: the id is always 1 (AboutUsService
+// writes with an upsert on id 1), so a second row would collide on the
+// primary key. The additional images below are the part that can be many.
+model AboutUs {
+  id        Int      @id @default(1)
+  title1    String   @map("title_1")
+  title2    String   @map("title_2")
+  subtitle1 String   @map("subtitle_1")
+  subtitle2 String   @map("subtitle_2")
+  body1     String   @map("body_1")
+  body2     String   @map("body_2")
+  image1Url String   @map("image_1_url")
+  image2Url String   @map("image_2_url")
+  image3Url String   @map("image_3_url")
+  image4Url String   @map("image_4_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  additionalImages AboutUsAdditionalImage[]
+
+  @@map("about_us")
+}
+
+model AboutUsAdditionalImage {
+  id        Int      @id @default(autoincrement())
+  aboutUsId Int      @map("about_us_id")
+  name      String
+  imageUrl  String   @map("image_url")
+  sortOrder Int      @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  aboutUs AboutUs @relation(fields: [aboutUsId], references: [id], onDelete: Cascade)
+
+  @@index([aboutUsId, sortOrder])
+  @@map("about_us_additional_images")
+}
+
+// #############################################################################
+// contact us (PRD §4)
+// #############################################################################
+
+// Single-row table: the id is always 1 (ContactUsService writes with an upsert
+// on id 1), so a second row would collide on the primary key — "only one
+// contact-us record" is enforced by the database, not just the code.
+model ContactUs {
+  id        Int      @id @default(1)
+  title     String
+  subtitle  String
+  imageUrl  String   @map("image_url")
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("contact_us")
+}
+
+// #############################################################################
+// blog (PRD §5)
+// #############################################################################
+
+model Blog {
+  id           Int        @id @default(autoincrement())
+  title        String
+  slug         String     @unique
+  heroImageUrl String     @map("hero_image_url")
+  authorId     Int        @map("author_id")
+  // Null while a draft has never been published; stamped by BlogService the
+  // first time status becomes PUBLISHED if the client didn't send one.
+  publishedAt  DateTime?  @map("published_at")
+  status       BlogStatus @default(DRAFT)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  author   Author        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  contents BlogContent[]
+
+  @@index([authorId])
+  @@index([status, publishedAt])
+  @@map("blogs")
+}
+
+// One content block of a blog post. The shape of contentData depends on
+// contentType and is validated in BlogService; at most one VENDOR block per
+// blog is also enforced there (not expressible as a plain unique constraint).
+model BlogContent {
+  id          Int             @id @default(autoincrement())
+  blogId      Int             @map("blog_id")
+  contentType BlogContentType @map("content_type")
+  contentData Json            @map("content_data")
+  sortOrder   Int             @map("sort_order")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  blog Blog @relation(fields: [blogId], references: [id], onDelete: Cascade)
+
+  @@index([blogId, sortOrder])
+  @@map("blog_contents")
 }
