@@ -28,6 +28,9 @@ import { HomepageService } from "./modules/homepage/homepage.service.js";
 import { LocationController } from "./modules/location/location.controller.js";
 import { LocationRouter } from "./modules/location/location.router.js";
 import { LocationService } from "./modules/location/location.service.js";
+import { PortfolioController } from "./modules/portfolio/portfolio.controller.js";
+import { PortfolioRouter } from "./modules/portfolio/portfolio.router.js";
+import { PortfolioService } from "./modules/portfolio/portfolio.service.js";
 import { globalError, notFoundError } from "./utils/errors.js";
 
 export class App {
@@ -66,6 +69,7 @@ export class App {
     const aboutUsService = new AboutUsService(prisma);
     const contactUsService = new ContactUsService(prisma);
     const blogService = new BlogService(prisma);
+    const portfolioService = new PortfolioService(prisma);
 
     //controller
     const authController = new AuthController(authService);
@@ -75,6 +79,7 @@ export class App {
     const aboutUsController = new AboutUsController(aboutUsService);
     const contactUsController = new ContactUsController(contactUsService);
     const blogController = new BlogController(blogService);
+    const portfolioController = new PortfolioController(portfolioService);
 
     // middlewares
     const authMiddleware = new AuthMiddleware();
@@ -118,6 +123,11 @@ export class App {
       authMiddleware,
       validationMiddleware,
     );
+    const portfolioRouter = new PortfolioRouter(
+      portfolioController,
+      authMiddleware,
+      validationMiddleware,
+    );
 
     //entry points
     this.app.use("/auth", authRouter.getRouter());
@@ -127,6 +137,7 @@ export class App {
     this.app.use("/aboutus", aboutUsRouter.getRouter());
     this.app.use("/contactus", contactUsRouter.getRouter());
     this.app.use("/blog", blogRouter.getRouter());
+    this.app.use("/portfolio", portfolioRouter.getRouter());
   }
 
   private errors() {
@@ -136,7 +147,13 @@ export class App {
 
   start() {
     const port = Number(process.env.PORT) || 8888;
-    const server = this.app.listen(port, "0.0.0.0", () => {
+    const server = this.app.listen(port, "0.0.0.0", (error?: Error) => {
+      // Express 5 also calls this when listening fails, e.g. port in use.
+      if (error) {
+        logger.error(`Could not listen on port ${port}: ${error.message}`);
+        process.exitCode = 1;
+        return;
+      }
       logger.info(`GRAF API listening on port ${port}`);
     });
 

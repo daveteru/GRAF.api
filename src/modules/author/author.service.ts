@@ -70,22 +70,26 @@ export class AuthorService {
     });
   };
 
-  // Homepages and blogs reference authors with onDelete: Restrict, so the
-  // delete would fail at the database anyway — checked first so the client
+  // Homepages, blogs and portfolios reference authors with onDelete: Restrict,
+  // so the delete would fail at the database anyway — checked first so the client
   // gets a 409 explaining why instead of a 500.
   deleteAuthor = async (id: number) => {
     const authorId = await this.getAuthorId(id);
 
-    const [homepageCount, blogCount] = await this.prisma.$transaction([
+    const [homepageCount, blogCount, portfolioCount] = await this.prisma.$transaction([
       this.prisma.homepage.count({ where: { authorId } }),
       this.prisma.blog.count({ where: { authorId } }),
+      this.prisma.portfolio.count({ where: { authorId } }),
     ]);
 
-    if (homepageCount > 0 || blogCount > 0) {
+    if (homepageCount > 0 || blogCount > 0 || portfolioCount > 0) {
       throw new ApiError(
-        "Author is still used by a homepage or blog and cannot be deleted",
+        "Author is still used by a homepage, blog or portfolio and cannot be deleted",
         409,
-        { code: "AUTHOR_IN_USE", details: { homepageCount, blogCount } },
+        {
+          code: "AUTHOR_IN_USE",
+          details: { homepageCount, blogCount, portfolioCount },
+        },
       );
     }
 
